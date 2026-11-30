@@ -1,0 +1,60 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    --font-pixel: 'Silkscreen', 'JetBrains Mono', monospace;
+    --font-display: 'Silkscreen', 'Outfit', 'Plus Jakarta Sans', system-ui, sans-serif;
+    --font-sans: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+    --font-mono: 'Silkscreen', 'JetBrains Mono', ui-monospace, monospace;
+  }
+
+  body {
+    font-family: var(--font-sans);
+    background-color: #0b121d;
+    color: #f1f5f9;
+  }
+
+  h1, h2, h3, .font-display {
+    font-family: var(--font-display);
+  }
+
+  .font-pixel {
+    font-family: var(--font-pixel);
+    letter-spacing: 0.02em;
+  }
+
+  .font-mono-tabular {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.balatro-panel {
+  background-color: rgba(24, 32, 46, 0.94);
+  border: 2px solid #3c4d69;
+  box-shadow: 0 6px 0 #090d14, 0 14px 30px rgba(0, 0, 0, 0.48);
+}
+
+.balatro-subpanel {
+  background-color: #111824;
+  border: 2px solid #2b384e;
+  box-shadow: inset 0 2px 0 rgba(0, 0, 0, 0.35);
+}
+
+.balatro-btn {
+  border-bottom-width: 4px;
+  transition: transform 100ms ease, filter 120ms ease, background-color 120ms ease;
+}
+
+.balatro-btn:active:not(:disabled) {
+  transform: translateY(2px);
+  border-bottom-width: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

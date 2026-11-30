@@ -1,0 +1,6 @@
+{
+  "name": "颜色连线 Color Link",
+  "description": "《魔鬼的计谋》决赛博弈游戏——颜色连线（Color Link）：结合拓扑连线、最小6格约束与“不可能”吹牛证明机制的五局三胜策略对决。",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
