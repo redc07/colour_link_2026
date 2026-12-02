@@ -1,45 +1,84 @@
+import { loadPlayerProfile } from './playerProfile';
 import { ClientWSMessage, ServerWSMessage } from '../types/multiplayer';
 
 const TOKEN_KEY = 'colorlink_player_token';
 const ROOM_KEY = 'colorlink_active_room';
 const NAME_KEY = 'colorlink_player_name';
 
+const memoryStorage: Record<string, string> = {};
+
+function safeGetItem(key: string): string | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    return window.localStorage.getItem(key);
+  } catch {
+    return memoryStorage[key] ?? null;
+  }
+}
+
+function safeSetItem(key: string, val: string) {
+  memoryStorage[key] = val;
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(key, val);
+  } catch {
+    // Fallback to in-memory storage when cookies/storage are restricted
+  }
+}
+
+function safeRemoveItem(key: string) {
+  delete memoryStorage[key];
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.removeItem(key);
+  } catch {
+    // Ignore storage restriction
+  }
+}
+
 export function getOrCreatePlayerToken(): string {
   if (typeof window === 'undefined') return 'ssr-token';
-  let token = window.localStorage.getItem(TOKEN_KEY);
+  let token = safeGetItem(TOKEN_KEY);
   if (!token) {
     token =
-      typeof crypto !== 'undefined' && crypto.randomUUID
+      typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
         ? crypto.randomUUID()
         : `cl_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
-    window.localStorage.setItem(TOKEN_KEY, token);
+    safeSetItem(TOKEN_KEY, token);
   }
   return token;
 }
 
 export function getSavedPlayerName(): string {
-  if (typeof window === 'undefined') return '玩家';
-  return window.localStorage.getItem(NAME_KEY) || '';
+  return safeGetItem(NAME_KEY) || '';
 }
 
 export function savePlayerName(name: string) {
-  if (typeof window !== 'undefined') {
-    window.localStorage.setItem(NAME_KEY, name);
-  }
+  safeSetItem(NAME_KEY, name);
 }
 
 export function getSavedActiveRoom(): string | null {
-  if (typeof window === 'undefined') return null;
-  return window.localStorage.getItem(ROOM_KEY);
+  return safeGetItem(ROOM_KEY);
 }
 
 export function saveActiveRoom(roomCode: string | null) {
-  if (typeof window === 'undefined') return;
   if (roomCode) {
-    window.localStorage.setItem(ROOM_KEY, roomCode);
+    safeSetItem(ROOM_KEY, roomCode);
   } else {
-    window.localStorage.removeItem(ROOM_KEY);
+    safeRemoveItem(ROOM_KEY);
   }
+}
+
+export function getConfiguredWsUrl(): string | null {
+  const raw = (import.meta.env && (import.meta.env.VITE_WS_URL as string | undefined))?.trim();
+  return raw ? raw : null;
+}
+
+export function isStaticHostingWithoutMultiplayer(): boolean {
+  if (getConfiguredWsUrl()) return false;
+  if (typeof window === 'undefined') return false;
+  const { hostname, protocol } = window.location;
+  return protocol === 'file:' || /(^|\.)itch\.(zone|io)$/i.test(hostname);
 }
 
 export class MultiplayerClient {
@@ -53,13 +92,19 @@ export class MultiplayerClient {
 
   connect() {
     if (typeof window === 'undefined') return;
+    if (isStaticHostingWithoutMultiplayer()) {
+      this.isConnected = false;
+      this.emitStatus(false);
+      return;
+    }
     if (this.ws && (this.ws.readyState === WebSocket.OPEN || this.ws.readyState === WebSocket.CONNECTING)) {
       return;
     }
 
     this.manuallyClosed = false;
+    const customUrl = getConfiguredWsUrl();
     const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-    const url = `${protocol}//${window.location.host}/ws`;
+    const url = customUrl || `${protocol}//${window.location.host}/ws`;
     const socket = new WebSocket(url);
     this.ws = socket;
 
@@ -72,11 +117,15 @@ export class MultiplayerClient {
       // Attempt seamless reconnect if a room was active
       const savedRoom = getSavedActiveRoom();
       if (savedRoom) {
+        const profile = loadPlayerProfile();
+        const isPublicId = savedRoom.startsWith('pub_');
         this.send({
           type: 'room:reconnect',
-          roomCode: savedRoom,
+          roomCode: isPublicId ? '' : savedRoom,
+          roomId: isPublicId ? savedRoom : undefined,
           playerToken: getOrCreatePlayerToken(),
-          playerName: getSavedPlayerName() || '玩家',
+          playerName: profile.nickname || getSavedPlayerName() || '玩家',
+          avatarId: profile.avatarId,
         });
       }
     };
@@ -87,8 +136,8 @@ export class MultiplayerClient {
         if (msg.type === 'room:error' && msg.code === 'ROOM_NOT_FOUND') {
           saveActiveRoom(null);
         }
-        if (msg.type === 'room:state') {
-          saveActiveRoom(msg.room.roomCode);
+        if (msg.type === 'room:state' && msg.youAre !== null) {
+          saveActiveRoom(msg.room.roomCode || msg.room.roomId);
         }
         for (const fn of this.listeners) {
           fn(msg);

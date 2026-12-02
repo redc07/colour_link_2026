@@ -1,7 +1,9 @@
 import React, { useState } from 'react';
-import { MARKERS, PLAYER_COLORS } from '../data/boards';
+import { PLAYER_COLORS } from '../data/boards';
 import { getColorUsage, MarkerMap } from '../engine/solver';
+import { useI18n } from '../i18n';
 import { MarkerId, PathValidation, PlayerColorId, StagedPlacement } from '../types/game';
+import { GamePiece } from './GamePiece';
 
 interface MarkerTrayProps {
   mode: 'PLACE' | 'PROOF' | 'SANDBOX_PLACE';
@@ -36,13 +38,12 @@ const TiltCardTile: React.FC<TiltCardTileProps> = ({
   title,
   onClick,
 }) => {
-  const info = MARKERS[color];
   const [tilt, setTilt] = useState<{ rx: number; ry: number; sx: number; sy: number } | null>(
     null
   );
 
   const handlePointerMove = (e: React.PointerEvent<HTMLButtonElement>) => {
-    if (!fxEnabled || disabled) return;
+    if (!fxEnabled || disabled || e.pointerType !== 'mouse') return;
     const rect = e.currentTarget.getBoundingClientRect();
     const px = (e.clientX - rect.left) / rect.width;
     const py = (e.clientY - rect.top) / rect.height;
@@ -69,37 +70,30 @@ const TiltCardTile: React.FC<TiltCardTileProps> = ({
       onPointerLeave={resetTilt}
       title={title}
       style={{ transform: transformStyle }}
-      className={`relative overflow-hidden flex flex-col items-center justify-center py-1.5 px-1 rounded-lg border-b-[3px] transition-[transform,box-shadow,background-color] duration-150 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 ${
+      className={`relative overflow-hidden flex flex-col items-center justify-center min-h-[40px] sm:min-h-[48px] py-1 sm:py-1.5 px-0.5 sm:px-1 rounded-[3px] border transition-[transform,box-shadow,background-color,border-color] duration-150 ease-out focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#D49B54] ${
         isSelected
-          ? 'bg-[#FFFDF7] border-2 border-amber-400 border-b-[3px] border-b-amber-500 shadow-[0_6px_18px_rgba(245,158,11,0.42)]'
+          ? 'bg-[#221814] border-[#D49B54] shadow-[0_0_14px_rgba(212,155,84,0.28)]'
           : disabled
-            ? 'bg-[#CBD5E1]/40 border border-slate-700/60 opacity-40 cursor-not-allowed'
-            : 'bg-[#F4F2EC] border border-slate-300 border-b-slate-400 hover:bg-white cursor-pointer shadow-sm'
+            ? 'bg-[#100C0A]/60 border-[#221815] opacity-35 cursor-not-allowed'
+            : 'bg-[#16110F] border-[#32241E] hover:border-[#8C5B47] hover:bg-[#1E1613] cursor-pointer'
       }`}
     >
-      {/* Balatro holographic foil sheen on hover */}
+      {/* Subtle bronze sheen on hover */}
       {fxEnabled && tilt && !disabled && (
         <span
-          className="pointer-events-none absolute inset-0 opacity-45"
+          className="pointer-events-none absolute inset-0 opacity-35"
           style={{
-            background: `radial-gradient(circle at ${tilt.sx}% ${tilt.sy}%, rgba(255,255,255,0.9), rgba(245,158,11,0.18) 45%, transparent 72%)`,
+            background: `radial-gradient(circle at ${tilt.sx}% ${tilt.sy}%, rgba(236,192,131,0.35), rgba(198,123,92,0.12) 48%, transparent 72%)`,
           }}
         />
       )}
 
+      <GamePiece id={color} size="tray" highlighted={isSelected} className="z-10" />
       <span
-        className={`relative z-10 w-6 h-6 sm:w-7 sm:h-7 rounded-full flex items-center justify-center text-xs font-pixel font-bold border border-slate-900 shadow-sm ${info.bgClass} ${info.textClass}`}
+        className={`relative z-10 mt-0.5 sm:mt-1 text-[9px] sm:text-[10px] font-mono-tabular font-semibold whitespace-nowrap leading-none ${
+          isSelected ? 'text-[#ECC083]' : 'text-[#A8998F]'
+        }`}
       >
-        <span
-          className={`pointer-events-none absolute inset-[1.5px] rounded-full border border-dashed ${
-            color === 'Y' || color === 'C' || color === 'D'
-              ? 'border-slate-900/35'
-              : 'border-white/40'
-          }`}
-        />
-        <span className="relative z-10">{info.label}</span>
-      </span>
-      <span className="relative z-10 mt-1 text-[10px] font-pixel font-bold text-slate-800 whitespace-nowrap">
         {totalPlaced}/2
       </span>
     </button>
@@ -119,6 +113,7 @@ export const MarkerTray: React.FC<MarkerTrayProps> = ({
   isAuxDrawing = false,
   fxEnabled = true,
 }) => {
+  const { tx } = useI18n();
   const usage = getColorUsage(markers);
   const stagedCounts: Partial<Record<PlayerColorId, number>> = {};
   for (const s of stagedPlacements) {
@@ -129,33 +124,32 @@ export const MarkerTray: React.FC<MarkerTrayProps> = ({
     const singletons = PLAYER_COLORS.filter((c) => usage[c] === 1);
 
     return (
-      <div className="space-y-3">
+      <div className="space-y-2.5">
         {singletons.length > 0 && (
-          <div className="p-3 rounded-lg bg-amber-500/10 border border-amber-500/35">
-            <div className="text-xs font-semibold text-amber-300 mb-2">
-              第一步：先为落单标记补齐配对（左键落子 · 右键可取消）
+          <div className="p-3 rounded-[3px] bg-[#211713] border border-[#8C5B47]/60">
+            <div className="text-xs font-semibold text-[#ECC083] mb-2">
+              {tx(
+                '第一步：先为落单标记补齐配对（右键或长按可取消）',
+                'Step 1: Pair all singleton markers first (right-click or long-press to undo)',
+                '1단계: 짝이 없는 마커를 먼저 완성하세요 (우클릭/길게 눌러 취소)'
+              )}
             </div>
             <div className="flex flex-wrap gap-2">
               {singletons.map((c) => {
-                const info = MARKERS[c];
                 const isSel = selectedColor === c;
                 return (
                   <button
                     key={c}
                     type="button"
                     onClick={() => onSelectColor(c)}
-                    className={`flex items-center gap-2 px-3 py-1.5 rounded-lg border text-xs font-medium whitespace-nowrap transition-all ${
+                    className={`flex items-center gap-2 min-h-[38px] px-3 py-1.5 rounded-[3px] border text-xs font-medium whitespace-nowrap transition-all cursor-pointer ${
                       isSel
-                        ? 'bg-[#F4F2EC] border-amber-400 text-slate-950 ring-2 ring-amber-400/50'
-                        : 'bg-[#131E33] border-slate-700 text-slate-200 hover:border-slate-500'
+                        ? 'bg-[#9E3E30] border-[#D49B54] text-[#FAF5EE]'
+                        : 'bg-[#140F0D] border-[#32241E] text-[#EFE7DC] hover:border-[#6A4A3D]'
                     }`}
                   >
-                    <span
-                      className={`w-5 h-5 rounded-full flex items-center justify-center text-[11px] font-bold border border-slate-900 ${info.bgClass} ${info.textClass}`}
-                    >
-                      {info.label}
-                    </span>
-                    <span>补齐 {c}</span>
+                    <GamePiece id={c} size="xs" highlighted={isSel} />
+                    <span>{tx(`补齐 ${c}`, `Pair ${c}`, `${c} 짝 맞추기`)}</span>
                   </button>
                 );
               })}
@@ -163,61 +157,57 @@ export const MarkerTray: React.FC<MarkerTrayProps> = ({
           </div>
         )}
 
-        <div className="text-xs font-medium text-slate-300">
-          第二步：左键拖拽或点击画线（每对 ≥ 6 格）；右键棋盘可取消落子或清除连线
+        <div className="text-xs font-medium text-[#A8998F]">
+          {tx(
+            '第二步：点击或手指拖拽连线（每对 ≥ 6 格）；右键或长按棋盘可取消落子或清除连线',
+            'Step 2: Click or drag to link each pair (≥ 6 cells); right-click or long-press to erase',
+            '2단계: 클릭·드래그로 각 쌍을 연결(≥ 6칸); 우클릭/길게 눌러 취소·지우기'
+          )}
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-[290px] overflow-y-auto pr-1">
+        <div className="grid grid-cols-2 gap-1.5 sm:gap-2 max-h-[140px] sm:max-h-[280px] overflow-y-auto pr-1">
           {validations.map((v) => {
-            const info = MARKERS[v.markerId];
             const isActive = activeDrawColor === v.markerId;
             return (
               <div
                 key={v.markerId}
-                className={`flex items-center justify-between gap-2 px-3 py-2 rounded-lg border transition-colors ${
+                className={`flex items-center justify-between gap-2 px-3 py-2 rounded-[3px] border transition-colors ${
                   isActive
-                    ? 'bg-[#1B2B47] border-amber-400/90'
+                    ? 'bg-[#221814] border-[#D49B54]'
                     : v.valid
-                      ? 'bg-emerald-950/30 border-emerald-700/60'
-                      : 'bg-[#0E182B] border-slate-700/70'
+                      ? 'bg-[#101C17] border-[#4E9F72]/60'
+                      : 'bg-[#120D0B] border-[#2C201B]'
                 }`}
               >
                 <button
                   type="button"
                   onClick={() => onSelectDrawColor?.(v.markerId)}
-                  className="flex items-center gap-2.5 min-w-0 flex-1 text-left"
+                  className="flex items-center gap-2.5 min-w-0 flex-1 text-left cursor-pointer"
                 >
-                  <span
-                    className={`w-6 h-6 rounded-full shrink-0 flex items-center justify-center text-xs font-bold border border-slate-900 ${info.bgClass} ${info.textClass}`}
-                  >
-                    {info.label}
-                  </span>
+                  <GamePiece id={v.markerId} size="tray" highlighted={isActive} />
                   <div className="min-w-0">
                     <div
                       className={`text-xs font-medium truncate ${
-                        v.valid ? 'text-emerald-300' : 'text-slate-100'
+                        v.valid ? 'text-[#82D1A3]' : 'text-[#EFE7DC]'
                       }`}
                     >
                       {v.valid
-                        ? `${v.length} 格 · 合法`
+                        ? tx(`${v.length} 格 · 合法`, `${v.length} cells · Valid`, `${v.length}칸 · 유효`)
                         : v.connected
-                          ? `${v.length} 格 · 不足6格`
+                          ? tx(`${v.length} 格 · 不足6格`, `${v.length} cells · < 6`, `${v.length}칸 · 6칸 미만`)
                           : v.length > 0
-                            ? `连线中 (${v.length}格)`
-                            : '未连线'}
+                            ? tx(`连线中 (${v.length}格)`, `Drawing (${v.length})`, `연결 중 (${v.length}칸)`)
+                            : tx('未连线', 'Unlinked', '미연결')}
                     </div>
-                    {v.reason && !v.valid && (
-                      <div className="text-[11px] text-slate-400 truncate">{v.reason}</div>
-                    )}
                   </div>
                 </button>
                 {v.length > 0 && (
                   <button
                     type="button"
                     onClick={() => onClearPath?.(v.markerId)}
-                    className="px-2 py-1 text-[11px] text-slate-400 hover:text-white rounded hover:bg-slate-800 whitespace-nowrap shrink-0"
+                    className="px-2 py-1 text-[11px] text-[#A8998F] hover:text-[#FAF5EE] rounded-[2px] hover:bg-[#241A16] whitespace-nowrap shrink-0 cursor-pointer"
                   >
-                    清除
+                    {tx('清除', 'Clear', '지우기')}
                   </button>
                 )}
               </div>
@@ -237,7 +227,11 @@ export const MarkerTray: React.FC<MarkerTrayProps> = ({
     Object.values(markers).filter((v) => v === id).length;
 
   return (
-    <div className={`grid ${mode === 'SANDBOX_PLACE' ? 'grid-cols-8' : 'grid-cols-7'} gap-1.5`}>
+    <div
+      className={`grid ${
+        mode === 'SANDBOX_PLACE' ? 'grid-cols-8' : 'grid-cols-7'
+      } gap-1 sm:gap-1.5`}
+    >
       {tileList.map((color) => {
         const onBoardCount =
           color === 'X' || color === 'Y'
@@ -255,12 +249,12 @@ export const MarkerTray: React.FC<MarkerTrayProps> = ({
 
         const isSelected = selectedColor === color && !disabled;
         const title = isAuxDrawing
-          ? `选择 ${color} 绘制辅助线`
+          ? tx(`选择 ${color} 绘制辅助线`, `Draw guide for ${color}`, `${color} 보조선 그리기`)
           : blockedSameTurn
-            ? '同回合需放置 2 个不同颜色的标记'
+            ? tx('同回合需放置 2 个不同颜色的标记', 'Must place 2 different colors in one turn', '한 턴에는 서로 다른 2가지 색을 놓아야 합니다')
             : totalPlaced >= 2
-              ? `${color} 已放置 2/2`
-              : `${color} 已放 ${totalPlaced}/2`;
+              ? tx(`${color} 已放置 2/2`, `${color} placed 2/2`, `${color} 2/2 배치 완료`)
+              : tx(`${color} 已放 ${totalPlaced}/2`, `${color} ${totalPlaced}/2 placed`, `${color} ${totalPlaced}/2 배치됨`);
 
         return (
           <TiltCardTile

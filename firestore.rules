@@ -1,0 +1,217 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Pillar 4.1: Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // === Global Hardened Primitives ===
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isEmailVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidRankTier(tier) {
+      return tier in ['IRON', 'BRONZE', 'SILVER', 'GOLD', 'PLATINUM', 'DIAMOND', 'GRANDMASTER'];
+    }
+
+    function expectedRankTier(rating) {
+      return rating >= 2400 ? 'GRANDMASTER'
+        : (rating >= 2100 ? 'DIAMOND'
+        : (rating >= 1800 ? 'PLATINUM'
+        : (rating >= 1500 ? 'GOLD'
+        : (rating >= 1200 ? 'SILVER'
+        : (rating >= 900 ? 'BRONZE' : 'IRON')))));
+    }
+
+    // === Validation Blueprints ===
+
+    function isValidUserAccount(data, userId) {
+      return data.keys().hasAll(['uid', 'email', 'emailVerified', 'nickname', 'avatarId', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'emailVerified', 'nickname', 'avatarId', 'createdAt', 'updatedAt'])
+        && data.uid is string && data.uid == request.auth.uid && data.uid == userId && isValidId(data.uid)
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 160
+        && data.email == request.auth.token.email
+        && data.emailVerified is bool && data.emailVerified == true
+        && data.nickname is string && data.nickname.size() >= 1 && data.nickname.size() <= 16
+        && data.avatarId is string && data.avatarId.size() >= 1 && data.avatarId.size() <= 32
+        && data.avatarId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidLeaderboardEntry(data, userId) {
+      return data.keys().hasAll([
+          'uid', 'nickname', 'avatarId', 'rating', 'peakRating', 'rankTier',
+          'wins', 'losses', 'matchesPlayed', 'winStreak', 'bestStreak', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'nickname', 'avatarId', 'rating', 'peakRating', 'rankTier',
+          'wins', 'losses', 'matchesPlayed', 'winStreak', 'bestStreak', 'createdAt', 'updatedAt'
+        ])
+        && data.uid is string && data.uid == request.auth.uid && data.uid == userId && isValidId(data.uid)
+        && data.nickname is string && data.nickname.size() >= 1 && data.nickname.size() <= 16
+        && data.avatarId is string && data.avatarId.size() >= 1 && data.avatarId.size() <= 32
+        && data.avatarId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.rating is int && data.rating >= 0 && data.rating <= 9999
+        && data.peakRating is int && data.peakRating >= data.rating && data.peakRating <= 9999
+        && data.rankTier is string && isValidRankTier(data.rankTier)
+        && data.rankTier == expectedRankTier(data.rating)
+        && data.wins is int && data.wins >= 0 && data.wins <= 100000
+        && data.losses is int && data.losses >= 0 && data.losses <= 100000
+        && data.matchesPlayed is int && data.matchesPlayed == data.wins + data.losses && data.matchesPlayed <= 200000
+        && data.winStreak is int && data.winStreak >= 0 && data.winStreak <= 1000
+        && data.bestStreak is int && data.bestStreak >= data.winStreak && data.bestStreak <= 1000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isInitialLeaderboardState(data) {
+      return data.rating == 1000
+        && data.peakRating == 1000
+        && data.rankTier == 'BRONZE'
+        && data.wins == 0
+        && data.losses == 0
+        && data.matchesPlayed == 0
+        && data.winStreak == 0
+        && data.bestStreak == 0;
+    }
+
+    function isValidProfileUpdate() {
+      return incoming().diff(existing()).affectedKeys().hasOnly(['nickname', 'avatarId', 'updatedAt'])
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+    }
+
+    function isValidRankedMatchUpdate() {
+      return incoming().diff(existing()).affectedKeys().hasOnly([
+          'rating', 'peakRating', 'rankTier', 'wins', 'losses',
+          'matchesPlayed', 'winStreak', 'bestStreak', 'updatedAt'
+        ])
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().matchesPlayed == existing().matchesPlayed + 1
+        && incoming().peakRating >= existing().peakRating
+        && incoming().bestStreak >= existing().bestStreak
+        && (
+          // Win branch
+          (
+            incoming().wins == existing().wins + 1
+            && incoming().losses == existing().losses
+            && incoming().winStreak == existing().winStreak + 1
+            && incoming().rating >= existing().rating
+            && incoming().rating <= existing().rating + 65
+          )
+          ||
+          // Loss branch
+          (
+            incoming().losses == existing().losses + 1
+            && incoming().wins == existing().wins
+            && incoming().winStreak == 0
+            && incoming().rating <= existing().rating
+            && incoming().rating >= existing().rating - 45
+          )
+        );
+    }
+
+    function isValidMatchRecord(data) {
+      return data.keys().hasAll([
+          'uid', 'mode', 'opponentName', 'opponentRating', 'result',
+          'scoreSelf', 'scoreOpp', 'ratingBefore', 'ratingAfter', 'ratingDelta', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'mode', 'opponentName', 'opponentRating', 'result',
+          'scoreSelf', 'scoreOpp', 'ratingBefore', 'ratingAfter', 'ratingDelta', 'createdAt'
+        ])
+        && data.uid is string && data.uid == request.auth.uid && isValidId(data.uid)
+        && data.mode is string && data.mode == 'ONLINE'
+        && data.opponentName is string && data.opponentName.size() >= 1 && data.opponentName.size() <= 32
+        && data.opponentRating is int && data.opponentRating >= 0 && data.opponentRating <= 9999
+        && data.result is string && data.result in ['WIN', 'LOSS']
+        && data.scoreSelf is int && data.scoreSelf >= 0 && data.scoreSelf <= 5
+        && data.scoreOpp is int && data.scoreOpp >= 0 && data.scoreOpp <= 5
+        && data.ratingBefore is int && data.ratingBefore >= 0 && data.ratingBefore <= 9999
+        && data.ratingAfter is int && data.ratingAfter >= 0 && data.ratingAfter <= 9999
+        && data.ratingDelta is int && data.ratingDelta >= -45 && data.ratingDelta <= 65
+        && data.ratingAfter == data.ratingBefore + data.ratingDelta
+        && data.createdAt is timestamp && data.createdAt == request.time;
+    }
+
+    // === Collection Rules ===
+
+    // 1. Private User Accounts (PII isolated strictly to verified owner)
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && isOwner(userId);
+      allow list: if false;
+      allow create: if isEmailVerified()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidUserAccount(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isEmailVerified()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidUserAccount(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().email == existing().email
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['nickname', 'avatarId', 'updatedAt']);
+      allow delete: if false;
+    }
+
+    // 2. Public Non-PII Ranked Leaderboard
+    match /leaderboard/{userId} {
+      allow get: if isValidId(userId) && (resource == null || existing().rating >= 0);
+      allow list: if existing().rating >= 0;
+      allow create: if isEmailVerified()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidLeaderboardEntry(incoming(), userId)
+        && isInitialLeaderboardState(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isEmailVerified()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidLeaderboardEntry(incoming(), userId)
+        && (isValidProfileUpdate() || isValidRankedMatchUpdate());
+      allow delete: if false;
+    }
+
+    // 3. Immutable Ranked Match History Records (Online BO5 only)
+    match /matchRecords/{recordId} {
+      allow get: if isSignedIn() && isValidId(recordId) && (resource == null || existing().uid == request.auth.uid);
+      allow list: if isSignedIn() && existing().uid == request.auth.uid;
+      allow create: if isEmailVerified()
+        && isValidId(recordId)
+        && isValidMatchRecord(incoming())
+        && existsAfter(/databases/$(database)/documents/leaderboard/$(request.auth.uid));
+      allow update, delete: if false;
+    }
+  }
+}

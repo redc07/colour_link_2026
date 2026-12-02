@@ -1,9 +1,10 @@
 class SoundEngine {
   private ctx: AudioContext | null = null;
   public muted = false;
+  public volume = 0.75;
 
   private getCtx(): AudioContext | null {
-    if (this.muted) return null;
+    if (this.muted || this.volume <= 0.001) return null;
     if (typeof window === 'undefined') return null;
     if (!this.ctx) {
       const AudioCtx =
@@ -23,12 +24,13 @@ class SoundEngine {
     freq: number,
     duration: number,
     type: OscillatorType = 'sine',
-    volume = 0.08,
+    baseVolume = 0.08,
     delay = 0
   ) {
     const ctx = this.getCtx();
     if (!ctx) return;
 
+    const scaledVol = Math.max(0.0005, baseVolume * this.volume * 1.25);
     const now = ctx.currentTime + delay;
     const osc = ctx.createOscillator();
     const gain = ctx.createGain();
@@ -37,7 +39,7 @@ class SoundEngine {
     osc.frequency.setValueAtTime(freq, now);
 
     gain.gain.setValueAtTime(0.001, now);
-    gain.gain.exponentialRampToValueAtTime(volume, now + 0.015);
+    gain.gain.exponentialRampToValueAtTime(scaledVol, now + 0.015);
     gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
 
     osc.connect(gain);

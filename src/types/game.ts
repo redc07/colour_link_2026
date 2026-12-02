@@ -42,15 +42,44 @@ export interface BoardPreset {
   rows: number;
   cols: number;
   layout: CellKind[][];
-  initialMarkers: Array<{ id: PresetId; pos: Coord }>;
+  initialMarkers: Array<{ id: MarkerId; pos: Coord }>;
   strategyNote: string;
+  isCustom?: boolean;
+  createdAt?: number;
 }
+
+export type AvatarId =
+  | 'jang-dong-min'
+  | 'ha-seok-jin'
+  | 'jung-hyun-gyu'
+  | 'hong-jin-ho'
+  | 'oh-hyun-min'
+  | 'kim-dong-jae'
+  | 'hyun-kyung-ryeol'
+  | 'john-park'
+  | 'yurisa'
+  | 'xitsuh'
+  | 'jung-won-young'
+  | 'shindong'
+  | 'jaejae'
+  | 'nucksal'
+  | 'lee-do'
+  | 'stella-jang';
 
 export type PlayerSide = 'P1' | 'P2';
 
 export type OpponentType = 'AI' | 'LOCAL';
 
-export type GameModeView = 'MENU' | 'MATCH' | 'ONLINE' | 'SANDBOX' | 'GALLERY' | 'RULES';
+export type GameModeView =
+  | 'MENU'
+  | 'TUTORIAL'
+  | 'MATCH'
+  | 'ONLINE'
+  | 'LEADERBOARD'
+  | 'SANDBOX'
+  | 'GALLERY'
+  | 'RULES'
+  | 'SETTINGS';
 
 export type RoundPhase =
   | 'ORDER_SELECT'

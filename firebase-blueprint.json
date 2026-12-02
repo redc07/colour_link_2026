@@ -1,0 +1,246 @@
+{
+  "entities": {
+    "UserAccount": {
+      "title": "UserAccount",
+      "description": "Private user account metadata containing PII (email), strictly isolated to the account owner.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the user."
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 3,
+          "maxLength": 160,
+          "description": "Verified email address of the user."
+        },
+        "emailVerified": {
+          "type": "boolean",
+          "description": "Whether the email has been verified."
+        },
+        "nickname": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 16,
+          "description": "Display nickname."
+        },
+        "avatarId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Selected pixel avatar identifier."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of account creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last update."
+        }
+      },
+      "required": [
+        "uid",
+        "email",
+        "emailVerified",
+        "nickname",
+        "avatarId",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "LeaderboardEntry": {
+      "title": "LeaderboardEntry",
+      "description": "Public non-PII competitive profile for the ranked leaderboard.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the player."
+        },
+        "nickname": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 16,
+          "description": "Public display nickname."
+        },
+        "avatarId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Public pixel avatar ID."
+        },
+        "rating": {
+          "type": "integer",
+          "description": "Current Elo rating (0-9999, initial 1000)."
+        },
+        "peakRating": {
+          "type": "integer",
+          "description": "Highest achieved Elo rating (0-9999)."
+        },
+        "rankTier": {
+          "type": "string",
+          "enum": [
+            "IRON",
+            "BRONZE",
+            "SILVER",
+            "GOLD",
+            "PLATINUM",
+            "DIAMOND",
+            "GRANDMASTER"
+          ],
+          "description": "Derived competitive rank tier."
+        },
+        "wins": {
+          "type": "integer",
+          "description": "Total ranked BO5 match wins."
+        },
+        "losses": {
+          "type": "integer",
+          "description": "Total ranked BO5 match losses."
+        },
+        "matchesPlayed": {
+          "type": "integer",
+          "description": "Total ranked BO5 matches played."
+        },
+        "winStreak": {
+          "type": "integer",
+          "description": "Current consecutive win streak."
+        },
+        "bestStreak": {
+          "type": "integer",
+          "description": "Best consecutive win streak."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of entry creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last update."
+        }
+      },
+      "required": [
+        "uid",
+        "nickname",
+        "avatarId",
+        "rating",
+        "peakRating",
+        "rankTier",
+        "wins",
+        "losses",
+        "matchesPlayed",
+        "winStreak",
+        "bestStreak",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "MatchRecord": {
+      "title": "MatchRecord",
+      "description": "Immutable ranked BO5 match history record owned by a verified user.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Owner player UID."
+        },
+        "mode": {
+          "type": "string",
+          "enum": ["ONLINE"],
+          "description": "Ranked mode type (online BO5 matches only)."
+        },
+        "opponentName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32,
+          "description": "Opponent display name."
+        },
+        "opponentRating": {
+          "type": "integer",
+          "description": "Opponent effective rating at match time."
+        },
+        "result": {
+          "type": "string",
+          "enum": ["WIN", "LOSS"],
+          "description": "Match outcome."
+        },
+        "scoreSelf": {
+          "type": "integer",
+          "description": "Player's rounds won (0-5)."
+        },
+        "scoreOpp": {
+          "type": "integer",
+          "description": "Opponent's rounds won (0-5)."
+        },
+        "ratingBefore": {
+          "type": "integer",
+          "description": "Rating before this match."
+        },
+        "ratingAfter": {
+          "type": "integer",
+          "description": "Rating after this match."
+        },
+        "ratingDelta": {
+          "type": "integer",
+          "description": "Rating delta applied (-45 to +65)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of match completion."
+        }
+      },
+      "required": [
+        "uid",
+        "mode",
+        "opponentName",
+        "opponentRating",
+        "result",
+        "scoreSelf",
+        "scoreOpp",
+        "ratingBefore",
+        "ratingAfter",
+        "ratingDelta",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": {
+        "$ref": "#/entities/UserAccount"
+      },
+      "description": "Private user profile with verified email PII; owner-only get/create/update, no list."
+    },
+    "/leaderboard/{userId}": {
+      "schema": {
+        "$ref": "#/entities/LeaderboardEntry"
+      },
+      "description": "Public ranked leaderboard entries (non-PII); public read/list with rating >= 0 filter, owner-only verified writes with anti-tamper delta bounds."
+    },
+    "/matchRecords/{recordId}": {
+      "schema": {
+        "$ref": "#/entities/MatchRecord"
+      },
+      "description": "Immutable ranked match history logs; owner-only read/list/create, strictly tied to existing leaderboard profile."
+    }
+  }
+}
